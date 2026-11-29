@@ -15,8 +15,6 @@
 
   const EPOCH_STR = '2026-11-29';
 
-  // --- Pure Travle-style Graph & Game Engine ---
-
   /**
    * 0-1 BFS shortest path where stepping onto stations in `unlockedSet` costs 0
    * and stepping onto unguessed stations costs 1.
@@ -89,7 +87,6 @@
     return shortestPath(a, b, unlockedSet).distance === 0;
   }
 
-  // Exact travle.earth default guess allowance from minimum intermediate stops
   function possibleGuesses(minStops) {
     if (minStops <= 3) return minStops + 4;
     if (minStops <= 6) return minStops + 5;
@@ -114,7 +111,7 @@
       guessRatings: [],
       hintsData: [],
       perfect: true,
-      progress: 'ongoing' // 'ongoing' | 'won' | 'lost'
+      progress: 'ongoing'
     };
   }
 
@@ -204,18 +201,17 @@
       const extra = state.pastGuesses.length - state.minStops;
       parts.push(`+${extra}`);
     } else {
-      parts.push(`(${getAwayCount(state)} away)`);
+      const away = getAwayCount(state);
+      parts.push(`(${away} ${away === 1 ? 'stop' : 'stops'} short)`);
     }
     if (state.hintsData.length > 0) {
-      parts.push(`(${state.hintsData.length} hint${state.hintsData.length > 1 ? 's' : ''})`);
+      parts.push(`(${state.hintsData.length} ${state.hintsData.length === 1 ? 'hint' : 'hints'})`);
     } else if (state.progress === 'won' && state.perfect && state.pastGuesses.length === state.minStops) {
-      parts.push('(Perfect!)');
+      parts.push('(Spot on!)');
     }
-    const routeLabel = `${STATIONS[state.startId].name} → ${STATIONS[state.targetId].name}`;
-    return `${parts.join(' ')}\n${state.guessRatings.join('')}\n${routeLabel} · MRT Jan 2027`;
+    const routeLabel = `${STATIONS[state.startId].name} to ${STATIONS[state.targetId].name}`;
+    return `${parts.join(' ')}\n${state.guessRatings.join('')}\n${routeLabel}, Singapore MRT`;
   }
-
-  // --- Deterministic Cross-Line Puzzle Pool ---
 
   let _eligiblePairs = null;
   function getEligiblePairs() {
@@ -225,7 +221,6 @@
       const a = STATION_LIST[i];
       for (let j = i + 1; j < STATION_LIST.length; j++) {
         const b = STATION_LIST[j];
-        // Require different lines so routes require at least one transfer
         const sharesLine = a.lines.some((ln) => b.lines.includes(ln));
         if (sharesLine) continue;
         const res = shortestPath(a.id, b.id, new Set([a.id, b.id]));
@@ -305,6 +300,7 @@
       .trim();
   }
 
+  // Match station names only (no station code lookups so players cannot count numbers down)
   function searchStations(query, excludeIds = new Set()) {
     const q = normalizeQuery(query);
     if (!q) return [];
@@ -312,11 +308,10 @@
     for (const st of STATION_LIST) {
       if (excludeIds.has(st.id)) continue;
       const normName = normalizeQuery(st.name);
-      const codeMatch = st.codes.some((c) => c.toLowerCase().includes(q));
       const nameIdx = normName.indexOf(q);
-      if (nameIdx !== -1 || codeMatch) {
-        const startsWith = normName.startsWith(q) || st.codes.some((c) => c.toLowerCase().startsWith(q));
-        results.push({ station: st, score: startsWith ? 0 : nameIdx === -1 ? 2 : 1 });
+      if (nameIdx !== -1) {
+        const startsWith = normName.startsWith(q);
+        results.push({ station: st, score: startsWith ? 0 : 1 });
       }
     }
     results.sort((a, b) => a.score - b.score || a.station.name.localeCompare(b.station.name));
@@ -352,7 +347,6 @@
     root.MRTGame = MRTGame;
   }
 
-  // --- Browser UI Controller ---
   if (typeof document === 'undefined') return;
 
   const STORAGE_DAILY = 'mrtle-daily-v1';
@@ -360,13 +354,18 @@
   const STORAGE_THEME = 'mrtle-theme-v1';
 
   const RATING_META = {
-    [EMOJI_PERFECT]: { label: 'Shortest & connected', cls: 'rating-perfect', color: '#16a34a' },
-    [EMOJI_NEARPERF]: { label: 'On shortest path', cls: 'rating-near', color: '#22c55e' },
-    [EMOJI_GOOD]: { label: 'Close detour', cls: 'rating-good', color: '#f59e0b' },
-    [EMOJI_POOR]: { label: 'Off-route', cls: 'rating-poor', color: '#ef4444' }
+    [EMOJI_PERFECT]: { label: 'On track', cls: 'rating-perfect', color: '#16a34a' },
+    [EMOJI_NEARPERF]: { label: 'Right path, not linked yet', cls: 'rating-near', color: '#22c55e' },
+    [EMOJI_GOOD]: { label: 'Close', cls: 'rating-good', color: '#f59e0b' },
+    [EMOJI_POOR]: { label: 'Way off', cls: 'rating-poor', color: '#ef4444' }
   };
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  const MOON_ICON =
+    '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+  const SUN_ICON =
+    '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
 
   let gameState = null;
   let dailyStateCache = null;
@@ -375,10 +374,8 @@
   let acMatches = [];
   let toastTimer = null;
 
-  // Map viewBox camera state
   const viewBox = { x: 0, y: 0, w: MAP_WIDTH, h: MAP_HEIGHT };
   let isDragging = false;
-  let dragMoved = false;
   let dragStart = { clientX: 0, clientY: 0, vbX: 0, vbY: 0 };
 
   function $(id) {
@@ -448,6 +445,17 @@
     saveStats(stats);
   }
 
+  // Line pills without station numbers (used during active play)
+  function renderLinePills(lines) {
+    return lines
+      .map((ln) => {
+        const info = LINES[ln] || { color: '#64748b', text: '#fff' };
+        return `<span class="line-pill" style="background:${info.color};color:${info.text}">${ln}</span>`;
+      })
+      .join('');
+  }
+
+  // Full station codes (used only in post-game optimal route summary)
   function renderLineBadges(codes) {
     return codes
       .map((c) => {
@@ -468,8 +476,8 @@
 
   function computeFitViewBox() {
     const revealAll =
-      (gameState.hintsData.some((h) => h.type === 'revealAll') ||
-        (gameState.progress !== 'ongoing' && showFullNetworkAfterEnd));
+      gameState.hintsData.some((h) => h.type === 'revealAll') ||
+      (gameState.progress !== 'ongoing' && showFullNetworkAfterEnd);
 
     if (revealAll) {
       return { x: 0, y: 0, w: MAP_WIDTH, h: MAP_HEIGHT };
@@ -493,7 +501,7 @@
       if (s.y > maxY) maxY = s.y;
     }
 
-    const padX = 110;
+    const padX = 115;
     const padY = 85;
     minX -= padX;
     maxX += padX;
@@ -538,7 +546,6 @@
     applyViewBox({ x, y, w: newW, h: newH });
   }
 
-  // Group edges by undirected pair so shared corridors draw cleanly side-by-side
   const EDGE_GROUPS = (() => {
     const map = new Map();
     for (const e of EDGES) {
@@ -561,14 +568,12 @@
     const hintedEntry = gameState.hintsData.find((h) => h.type === 'revealStation');
     const hintedId = hintedEntry && !revealedSet.has(hintedEntry.stationId) ? hintedEntry.stationId : null;
 
-    // 1. Island outline
     const bgGroup = svgEl('g', { class: 'map-islands' });
     for (const d of ISLAND_PATHS) {
       bgGroup.appendChild(svgEl('path', { d, class: 'island-shape' }));
     }
     svg.appendChild(bgGroup);
 
-    // 2. Faint unrevealed network (Hint 2 or post-game toggle)
     if (showFaintNetwork) {
       const faintLines = svgEl('g', { class: 'faint-network' });
       for (const group of EDGE_GROUPS) {
@@ -594,19 +599,19 @@
       }
       for (const st of STATION_LIST) {
         if (revealedSet.has(st.id) || optimalSet.has(st.id) || st.id === hintedId) continue;
-        const dot = svgEl('circle', {
-          cx: st.x,
-          cy: st.y,
-          r: 2.8,
-          class: 'faint-dot',
-          'data-station': st.id
-        });
-        faintLines.appendChild(dot);
+        faintLines.appendChild(
+          svgEl('circle', {
+            cx: st.x,
+            cy: st.y,
+            r: 2.8,
+            class: 'faint-dot',
+            'data-station': st.id
+          })
+        );
       }
       svg.appendChild(faintLines);
     }
 
-    // 3. Active edges (between revealed stations, or along optimal path after game over)
     const activeLinesGroup = svgEl('g', { class: 'active-lines' });
     for (const group of EDGE_GROUPS) {
       const a = STATIONS[group[0].from];
@@ -643,114 +648,152 @@
     }
     svg.appendChild(activeLinesGroup);
 
-    // 4. Station nodes (draw non-endpoints first, then start/target on top)
     const nodesGroup = svgEl('g', { class: 'station-nodes' });
     const labelsGroup = svgEl('g', { class: 'station-labels' });
 
     const drawNode = (st, role, ratingEmoji = null) => {
       const g = svgEl('g', { class: `node node-${role}`, 'data-station': st.id });
       const primaryColor = LINES[st.lines[0]].color;
-      let r = 6.2;
-      let fill = '#ffffff';
-      let stroke = primaryColor;
-      let strokeWidth = 3;
 
       if (role === 'start') {
-        r = 8.2;
-        fill = '#16a34a';
-        stroke = '#ffffff';
-        strokeWidth = 2.6;
-      } else if (role === 'target') {
-        r = 8.2;
-        fill = '#dc2626';
-        stroke = '#ffffff';
-        strokeWidth = 2.6;
-      } else if (role === 'guess') {
-        r = 6.6;
-        fill = RATING_META[ratingEmoji]?.color || '#3b82f6';
-        stroke = '#ffffff';
-        strokeWidth = 2;
-      } else if (role === 'optimal') {
-        r = 5.6;
-        fill = '#fef3c7';
-        stroke = '#d97706';
-        strokeWidth = 2.2;
-      } else if (role === 'hint') {
-        r = 8.2;
-        fill = '#6366f1';
-        stroke = '#ffffff';
-        strokeWidth = 2.4;
-      }
-
-      if (role === 'start' || role === 'target') {
+        // Distinct circle + outer ring + center dot for Start
         g.appendChild(
           svgEl('circle', {
             cx: st.x,
             cy: st.y,
-            r: r + 3.5,
+            r: 12,
             fill: 'none',
-            stroke: role === 'start' ? '#16a34a' : '#dc2626',
+            stroke: '#16a34a',
             'stroke-width': 2,
             'stroke-opacity': 0.5
           })
         );
-      }
-
-      if (role === 'hint') {
         g.appendChild(
           svgEl('circle', {
             cx: st.x,
             cy: st.y,
-            r: r + 5,
+            r: 8.5,
+            fill: '#16a34a',
+            stroke: '#ffffff',
+            'stroke-width': 2.5
+          })
+        );
+        g.appendChild(
+          svgEl('circle', {
+            cx: st.x,
+            cy: st.y,
+            r: 2.8,
+            fill: '#ffffff'
+          })
+        );
+      } else if (role === 'target') {
+        // Distinct diamond silhouette for Destination (colorblind-safe separation from Start)
+        g.appendChild(
+          svgEl('rect', {
+            x: st.x - 10.5,
+            y: st.y - 10.5,
+            width: 21,
+            height: 21,
+            rx: 3,
+            transform: `rotate(45 ${st.x} ${st.y})`,
+            fill: 'none',
+            stroke: '#dc2626',
+            'stroke-width': 2,
+            'stroke-opacity': 0.45
+          })
+        );
+        g.appendChild(
+          svgEl('rect', {
+            x: st.x - 7.6,
+            y: st.y - 7.6,
+            width: 15.2,
+            height: 15.2,
+            rx: 2.5,
+            transform: `rotate(45 ${st.x} ${st.y})`,
+            fill: '#dc2626',
+            stroke: '#ffffff',
+            'stroke-width': 2.4
+          })
+        );
+        g.appendChild(
+          svgEl('circle', {
+            cx: st.x,
+            cy: st.y,
+            r: 2.6,
+            fill: '#ffffff'
+          })
+        );
+      } else if (role === 'guess') {
+        g.appendChild(
+          svgEl('circle', {
+            cx: st.x,
+            cy: st.y,
+            r: 6.6,
+            fill: RATING_META[ratingEmoji]?.color || '#3b82f6',
+            stroke: '#ffffff',
+            'stroke-width': 2
+          })
+        );
+        g.appendChild(
+          svgEl('circle', {
+            cx: st.x,
+            cy: st.y,
+            r: 2.3,
+            fill: primaryColor
+          })
+        );
+      } else if (role === 'optimal') {
+        g.appendChild(
+          svgEl('circle', {
+            cx: st.x,
+            cy: st.y,
+            r: 5.8,
+            fill: '#fef3c7',
+            stroke: '#d97706',
+            'stroke-width': 2.2,
+            'stroke-dasharray': '3 2'
+          })
+        );
+      } else if (role === 'hint') {
+        g.appendChild(
+          svgEl('circle', {
+            cx: st.x,
+            cy: st.y,
+            r: 13.2,
             class: 'hint-pulse',
             fill: 'none',
             stroke: primaryColor,
             'stroke-width': 2.5
           })
         );
-      }
-
-      const circle = svgEl('circle', {
-        cx: st.x,
-        cy: st.y,
-        r,
-        fill,
-        stroke,
-        'stroke-width': strokeWidth
-      });
-      if (role === 'optimal') {
-        circle.setAttribute('stroke-dasharray', '3 2');
-      }
-      g.appendChild(circle);
-
-      if (role === 'hint') {
+        g.appendChild(
+          svgEl('circle', {
+            cx: st.x,
+            cy: st.y,
+            r: 8.2,
+            fill: '#4f46e5',
+            stroke: '#ffffff',
+            'stroke-width': 2.4
+          })
+        );
         const q = svgEl('text', {
           x: st.x,
-          y: st.y + 3.4,
+          y: st.y + 3.5,
           'text-anchor': 'middle',
           class: 'hint-q'
         });
         q.textContent = '?';
         g.appendChild(q);
-      } else if (role === 'guess' && st.lines.length > 0) {
-        g.appendChild(
-          svgEl('circle', {
-            cx: st.x,
-            cy: st.y,
-            r: 2.4,
-            fill: primaryColor
-          })
-        );
       }
 
       nodesGroup.appendChild(g);
 
-      // Labels
+      const labelOffset = role === 'start' || role === 'target' ? 15 : 12;
       const showLabel = role === 'start' || role === 'target' || role === 'optimal' || (isGameOver && role === 'guess');
       if (showLabel) {
         const label = svgEl('text', {
           x: st.x,
-          y: st.y - (r + 5.5),
+          y: st.y - labelOffset,
           'text-anchor': 'middle',
           class: `node-label node-label-${role}`
         });
@@ -789,12 +832,13 @@
     const startSt = STATIONS[gameState.startId];
     const targetSt = STATIONS[gameState.targetId];
 
-    $('prompt-start').innerHTML = `<strong>${startSt.name}</strong> ${renderLineBadges(startSt.codes)}`;
-    $('prompt-target').innerHTML = `<strong>${targetSt.name}</strong> ${renderLineBadges(targetSt.codes)}`;
+    $('prompt-start').innerHTML = `<strong>${startSt.name}</strong> ${renderLinePills(startSt.lines)}`;
+    $('prompt-target').innerHTML = `<strong>${targetSt.name}</strong> ${renderLinePills(targetSt.lines)}`;
+    const stopWord = gameState.minStops === 1 ? 'stop' : 'stops';
     $('prompt-meta').textContent =
       gameState.mode === 'daily'
-        ? `Daily #${gameState.puzzleIx} · Shortest: ${gameState.minStops} intermediate ${gameState.minStops === 1 ? 'stop' : 'stops'}`
-        : `Practice · Shortest: ${gameState.minStops} intermediate ${gameState.minStops === 1 ? 'stop' : 'stops'}`;
+        ? `Daily #${gameState.puzzleIx}, ${gameState.minStops} ${stopWord} minimum`
+        : `Practice, ${gameState.minStops} ${stopWord} minimum`;
 
     $('mode-daily-btn').classList.toggle('active', gameState.mode === 'daily');
     $('mode-practice-btn').classList.toggle('active', gameState.mode === 'practice');
@@ -811,7 +855,7 @@
   function renderGuessesList() {
     const list = $('guesses-list');
     if (gameState.pastGuesses.length === 0) {
-      list.innerHTML = `<div class="empty-guesses">Type any MRT station name or code (e.g. <code>TE31</code>, <code>Xilin</code>, <code>Keppel</code>) to connect the route.</div>`;
+      list.innerHTML = `<div class="empty-guesses">Type a station name to start connecting the two stops.</div>`;
       return;
     }
 
@@ -825,7 +869,7 @@
         <div class="guess-row ${meta.cls}">
           <span class="guess-emoji" aria-hidden="true">${emoji}</span>
           <span class="guess-name">${st.name}</span>
-          <span class="guess-codes">${renderLineBadges(st.codes)}</span>
+          <span class="guess-codes">${renderLinePills(st.lines)}</span>
           <span class="guess-note">${meta.label}</span>
         </div>
       `);
@@ -852,17 +896,17 @@
     if (h1 && h1.stationId) {
       const st = STATIONS[h1.stationId];
       if (gameState.pastGuesses.includes(st.id)) {
-        parts.push(`Hinted station (${st.name}) has been guessed.`);
+        parts.push('Already guessed that hinted stop.');
       } else if (level >= 3) {
-        parts.push(`Hinted station: <strong>${formatStationInitials(st.id)}</strong>`);
+        parts.push(`Starts with <strong>${formatStationInitials(st.id)}</strong>`);
       } else {
-        parts.push(`Purple <strong>?</strong> marks a station on a shortest path (${st.lines.join(' / ')}).`);
+        parts.push(`The <strong>?</strong> pin sits on a shortest route (${st.lines.join(' / ')}).`);
       }
     }
     if (level >= 2) {
-      parts.push('Full MRT network outline shown.');
+      parts.push('Full map outline is on.');
     }
-    hintBanner.innerHTML = parts.join(' · ');
+    hintBanner.innerHTML = parts.join(' ');
     hintBanner.classList.remove('hidden');
   }
 
@@ -870,7 +914,7 @@
     const isOver = gameState.progress !== 'ongoing';
     $('input-area').classList.toggle('hidden', isOver);
     $('toggle-network-btn').classList.toggle('hidden', !isOver);
-    $('toggle-network-btn').textContent = showFullNetworkAfterEnd ? 'Hide network' : 'Show network';
+    $('toggle-network-btn').textContent = showFullNetworkAfterEnd ? 'Hide full map' : 'Show full map';
 
     const panel = $('results-panel');
     if (!isOver) {
@@ -885,17 +929,16 @@
 
     $('results-title').textContent = won
       ? extra === 0 && gameState.perfect
-        ? 'Perfect Route!'
-        : `Route Complete (+${extra})`
-      : `Out of Guesses (${away} away)`;
+        ? 'Spot on!'
+        : `Made it (+${extra})`
+      : `Out of guesses (${away} ${away === 1 ? 'stop' : 'stops'} short)`;
 
     $('results-subtitle').textContent = won
-      ? `Connected in ${gameState.pastGuesses.length} ${gameState.pastGuesses.length === 1 ? 'guess' : 'guesses'} (shortest possible: ${gameState.minStops}).`
-      : `You were ${away} ${away === 1 ? 'stop' : 'stops'} away from completing the route.`;
+      ? `Got there in ${gameState.pastGuesses.length} ${gameState.pastGuesses.length === 1 ? 'guess' : 'guesses'}. Shortest route is ${gameState.minStops}.`
+      : `${away} ${away === 1 ? 'stop' : 'stops'} short of connecting the route.`;
 
     $('results-emojis').textContent = gameState.guessRatings.join('');
 
-    // Render optimal path chain
     const pathHtml = (gameState.optimalPath || [])
       .map((id, idx) => {
         const st = STATIONS[id];
@@ -908,7 +951,7 @@
             ? 'path-chip guessed'
             : 'path-chip missed';
         return `<span class="${cls}">${st.name} ${renderLineBadges(st.codes)}</span>${
-          idx < gameState.optimalPath.length - 1 ? '<span class="path-arrow">→</span>' : ''
+          idx < gameState.optimalPath.length - 1 ? '<span class="path-arrow" aria-hidden="true">→</span>' : ''
         }`;
       })
       .join('');
@@ -917,8 +960,8 @@
     const stats = loadStats();
     const winPct = stats.played ? Math.round((stats.won / stats.played) * 100) : 0;
     $('stats-row').innerHTML = `
-      <div class="stat-box"><div class="stat-val">${stats.played}</div><div class="stat-lbl">Daily Played</div></div>
-      <div class="stat-box"><div class="stat-val">${winPct}%</div><div class="stat-lbl">Win %</div></div>
+      <div class="stat-box"><div class="stat-val">${stats.played}</div><div class="stat-lbl">Played</div></div>
+      <div class="stat-box"><div class="stat-val">${winPct}%</div><div class="stat-lbl">Win rate</div></div>
       <div class="stat-box"><div class="stat-val">${stats.streak}</div><div class="stat-lbl">Streak</div></div>
       <div class="stat-box"><div class="stat-val">${stats.maxStreak}</div><div class="stat-lbl">Best</div></div>
     `;
@@ -935,15 +978,15 @@
   function submitStationGuess(stationId) {
     const res = makeGuess(gameState, stationId);
     if (res.status === 'guessed') {
-      showToast(`${STATIONS[stationId].name} already guessed`);
+      showToast(`Already guessed ${STATIONS[stationId].name}`);
       return;
     }
     if (res.status === 'startend') {
-      showToast(`${STATIONS[stationId].name} is the start or destination`);
+      showToast(`${STATIONS[stationId].name} is already on the route`);
       return;
     }
     if (res.status !== 'success') {
-      showToast('Select a valid MRT station');
+      showToast('Pick a valid MRT station');
       return;
     }
 
@@ -962,6 +1005,7 @@
     acIndex = -1;
     $('autocomplete-list').classList.add('hidden');
     $('autocomplete-list').innerHTML = '';
+    $('station-input').setAttribute('aria-expanded', 'false');
   }
 
   function renderAutocomplete(query) {
@@ -971,22 +1015,22 @@
 
     const ul = $('autocomplete-list');
     if (acMatches.length === 0) {
-      ul.classList.add('hidden');
-      ul.innerHTML = '';
+      closeAutocomplete();
       return;
     }
 
+    // Station names only in autocomplete (no line or station codes)
     ul.innerHTML = acMatches
       .map(
         (st, idx) => `
-      <li class="ac-item ${idx === acIndex ? 'active' : ''}" data-id="${st.id}">
+      <li class="ac-item ${idx === acIndex ? 'active' : ''}" role="option" aria-selected="${idx === acIndex}" data-id="${st.id}">
         <span class="ac-name">${st.name}</span>
-        <span class="ac-codes">${renderLineBadges(st.codes)}</span>
       </li>
     `
       )
       .join('');
     ul.classList.remove('hidden');
+    $('station-input').setAttribute('aria-expanded', 'true');
   }
 
   function switchMode(mode) {
@@ -1013,6 +1057,14 @@
     renderAll(true);
   }
 
+  function closeHelpModal() {
+    const modal = $('help-modal');
+    if (!modal.classList.contains('hidden')) {
+      modal.classList.add('hidden');
+      $('help-btn').focus();
+    }
+  }
+
   function bindEvents() {
     const input = $('station-input');
     const ul = $('autocomplete-list');
@@ -1031,13 +1083,19 @@
         if (acMatches.length > 0) {
           e.preventDefault();
           acIndex = (acIndex + 1) % acMatches.length;
-          Array.from(ul.children).forEach((li, i) => li.classList.toggle('active', i === acIndex));
+          Array.from(ul.children).forEach((li, i) => {
+            li.classList.toggle('active', i === acIndex);
+            li.setAttribute('aria-selected', String(i === acIndex));
+          });
         }
       } else if (e.key === 'ArrowUp') {
         if (acMatches.length > 0) {
           e.preventDefault();
           acIndex = (acIndex - 1 + acMatches.length) % acMatches.length;
-          Array.from(ul.children).forEach((li, i) => li.classList.toggle('active', i === acIndex));
+          Array.from(ul.children).forEach((li, i) => {
+            li.classList.toggle('active', i === acIndex);
+            li.setAttribute('aria-selected', String(i === acIndex));
+          });
         }
       } else if (e.key === 'Escape') {
         closeAutocomplete();
@@ -1046,12 +1104,11 @@
         if (acMatches.length > 0 && acIndex >= 0) {
           submitStationGuess(acMatches[acIndex].id);
         } else {
-          // Check if user typed an exact already-guessed or start/target station for helpful feedback
           const exact = searchStations(input.value, new Set())[0];
           if (exact && normalizeQuery(exact.name) === normalizeQuery(input.value)) {
             submitStationGuess(exact.id);
           } else {
-            showToast('No matching station found');
+            showToast('No station matches that name');
           }
         }
       }
@@ -1077,10 +1134,10 @@
         submitStationGuess(pick.id);
       } else {
         const exact = searchStations(input.value, new Set())[0];
-        if (exact) {
+        if (exact && normalizeQuery(exact.name) === normalizeQuery(input.value)) {
           submitStationGuess(exact.id);
         } else {
-          showToast('Type a station name to guess');
+          showToast(input.value.trim() ? 'No station matches that name' : 'Type a station name first');
           input.focus();
         }
       }
@@ -1109,13 +1166,12 @@
       const txt = shareText(gameState);
       try {
         await navigator.clipboard.writeText(txt);
-        showToast('Result copied to clipboard!');
+        showToast('Copied to clipboard');
       } catch {
-        showToast('Could not access clipboard');
+        showToast("Couldn't copy to clipboard");
       }
     });
 
-    // Zoom & pan controls
     $('zoom-in-btn').addEventListener('click', () => zoomBy(0.75));
     $('zoom-out-btn').addEventListener('click', () => zoomBy(1.33));
     $('zoom-reset-btn').addEventListener('click', () => applyViewBox(computeFitViewBox()));
@@ -1134,7 +1190,6 @@
 
     svg.addEventListener('pointerdown', (e) => {
       isDragging = true;
-      dragMoved = false;
       dragStart = { clientX: e.clientX, clientY: e.clientY, vbX: viewBox.x, vbY: viewBox.y };
       svg.setPointerCapture(e.pointerId);
     });
@@ -1144,7 +1199,6 @@
         const rect = svg.getBoundingClientRect();
         const dxPx = e.clientX - dragStart.clientX;
         const dyPx = e.clientY - dragStart.clientY;
-        if (Math.hypot(dxPx, dyPx) > 3) dragMoved = true;
         const scaleX = viewBox.w / rect.width;
         const scaleY = viewBox.h / rect.height;
         const nx = Math.max(0, Math.min(MAP_WIDTH - viewBox.w, dragStart.vbX - dxPx * scaleX));
@@ -1164,7 +1218,8 @@
           gameState.progress !== 'ongoing';
         if (revealed) {
           const rect = svg.parentElement.getBoundingClientRect();
-          tooltip.innerHTML = `<strong>${st.name}</strong> <span class="tt-codes">${st.codes.join(' / ')}</span>`;
+          const lineInfo = gameState.progress !== 'ongoing' ? st.codes.join(' / ') : st.lines.join(' / ');
+          tooltip.innerHTML = `<strong>${st.name}</strong> <span class="tt-codes">${lineInfo}</span>`;
           tooltip.style.left = `${e.clientX - rect.left + 12}px`;
           tooltip.style.top = `${e.clientY - rect.top - 28}px`;
           tooltip.classList.remove('hidden');
@@ -1183,17 +1238,26 @@
       tooltip.classList.add('hidden');
     });
 
-    // Help modal & theme
-    $('help-btn').addEventListener('click', () => $('help-modal').classList.remove('hidden'));
-    $('help-close-btn').addEventListener('click', () => $('help-modal').classList.add('hidden'));
+    $('help-btn').addEventListener('click', () => {
+      $('help-modal').classList.remove('hidden');
+      $('help-close-btn').focus();
+    });
+    $('help-close-btn').addEventListener('click', closeHelpModal);
     $('help-modal').addEventListener('click', (e) => {
-      if (e.target === $('help-modal')) $('help-modal').classList.add('hidden');
+      if (e.target === $('help-modal')) closeHelpModal();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeHelpModal();
+      }
     });
 
     $('theme-btn').addEventListener('click', () => {
       const dark = document.documentElement.classList.toggle('dark');
       localStorage.setItem(STORAGE_THEME, dark ? 'dark' : 'light');
-      $('theme-btn').textContent = dark ? '☀️' : '🌙';
+      $('theme-btn').innerHTML = dark ? SUN_ICON : MOON_ICON;
+      $('theme-btn').setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
     });
   }
 
@@ -1202,7 +1266,8 @@
     const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     const useDark = saved ? saved === 'dark' : prefersDark;
     document.documentElement.classList.toggle('dark', useDark);
-    $('theme-btn').textContent = useDark ? '☀️' : '🌙';
+    $('theme-btn').innerHTML = useDark ? SUN_ICON : MOON_ICON;
+    $('theme-btn').setAttribute('aria-label', useDark ? 'Switch to light theme' : 'Switch to dark theme');
   }
 
   document.addEventListener('DOMContentLoaded', () => {
