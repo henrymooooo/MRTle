@@ -1277,5 +1277,8 @@
     dailyStateCache = gameState;
     bindEvents();
     renderAll(true);
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

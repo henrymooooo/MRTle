@@ -38,6 +38,7 @@ html.dark {
 
 body {
   margin: 0;
+  padding-top: env(safe-area-inset-top);
   font-family: var(--font-body);
   background: var(--bg);
   color: var(--text);
@@ -75,7 +76,7 @@ input:focus-visible {
 .app {
   max-width: 660px;
   margin: 0 auto;
-  padding: 16px 16px 40px;
+  padding: 16px 16px calc(40px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 12px;
