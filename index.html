@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MRTle — Singapore MRT Route Puzzle</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">🚇</span>
+        <span class="brand-title">MRTle</span>
+        <span class="brand-badge">SG · Jan 2027</span>
+      </div>
+      <div class="topbar-actions">
+        <div class="mode-switch" role="group" aria-label="Game mode">
+          <button id="mode-daily-btn" class="mode-btn active" type="button">Daily</button>
+          <button id="mode-practice-btn" class="mode-btn" type="button">Practice</button>
+        </div>
+        <button id="new-route-btn" class="icon-btn hidden" type="button" title="New random route">↻ New</button>
+        <button id="theme-btn" class="icon-btn" type="button" title="Toggle theme" aria-label="Toggle theme">🌙</button>
+        <button id="help-btn" class="icon-btn" type="button" title="How to play" aria-label="How to play">?</button>
+      </div>
+    </header>
+
+    <section class="prompt-card" aria-live="polite">
+      <div class="prompt-route">
+        <span class="prompt-label">Travel from</span>
+        <span id="prompt-start" class="station-chip start"></span>
+        <span class="prompt-label">to</span>
+        <span id="prompt-target" class="station-chip target"></span>
+      </div>
+      <div id="prompt-meta" class="prompt-meta"></div>
+    </section>
+
+    <section class="map-card">
+      <svg id="map-svg" viewBox="0 0 1000 620" role="img" aria-label="Singapore MRT route map"></svg>
+      <div class="map-controls">
+        <button id="zoom-in-btn" class="map-ctrl-btn" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+        <button id="zoom-out-btn" class="map-ctrl-btn" type="button" title="Zoom out" aria-label="Zoom out">−</button>
+        <button id="zoom-reset-btn" class="map-ctrl-btn" type="button" title="Reset view" aria-label="Reset view">⌖</button>
+      </div>
+      <button id="toggle-network-btn" class="network-toggle hidden" type="button">Show network</button>
+      <div id="map-tooltip" class="map-tooltip hidden"></div>
+    </section>
+
+    <div id="hint-banner" class="hint-banner hidden" aria-live="polite"></div>
+
+    <section id="input-area" class="input-area">
+      <div class="search-wrap">
+        <input
+          id="station-input"
+          class="station-input"
+          type="text"
+          placeholder="Enter an MRT station (e.g. Sungei Bedok, TE31, Xilin)..."
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <ul id="autocomplete-list" class="autocomplete-list hidden" role="listbox"></ul>
+      </div>
+      <button id="guess-btn" class="primary-btn" type="button">Guess</button>
+      <button id="hint-btn" class="secondary-btn" type="button">Hint (1/3)</button>
+    </section>
+
+    <section id="results-panel" class="results-panel hidden" aria-live="polite">
+      <div class="results-header">
+        <div>
+          <h2 id="results-title" class="results-title"></h2>
+          <p id="results-subtitle" class="results-subtitle"></p>
+        </div>
+        <div id="results-emojis" class="results-emojis"></div>
+      </div>
+
+      <div class="optimal-wrap">
+        <div class="optimal-heading">Shortest Route</div>
+        <div id="optimal-path-list" class="optimal-path-list"></div>
+      </div>
+
+      <div id="stats-row" class="stats-row"></div>
+
+      <div class="results-actions">
+        <button id="share-btn" class="primary-btn" type="button">Share Result</button>
+        <button id="play-practice-btn" class="secondary-btn" type="button">Play Practice</button>
+      </div>
+    </section>
+
+    <section class="guesses-section">
+      <div id="guesses-list" class="guesses-list"></div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="assertive"></div>
+
+  <div id="help-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="help-title">How to play MRTle</h2>
+        <button id="help-close-btn" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <p class="modal-intro">
+        Connect the <strong class="txt-start">Start</strong> station to the
+        <strong class="txt-target">Destination</strong> station by naming intermediate Singapore MRT stations.
+        Transfers at interchange stations happen automatically when you guess that station.
+      </p>
+      <ul class="rating-legend">
+        <li><span class="leg-emoji">✅</span> <div><strong>Shortest &amp; connected</strong> — reduces remaining stops by 1 and connects to Start.</div></li>
+        <li><span class="leg-emoji">🟩</span> <div><strong>On shortest path</strong> — reduces remaining stops by 1 (not yet connected to Start).</div></li>
+        <li><span class="leg-emoji">🟧</span> <div><strong>Close detour</strong> — near the route, within 1 extra stop.</div></li>
+        <li><span class="leg-emoji">🟥</span> <div><strong>Off-route</strong> — does not help reach the destination.</div></li>
+      </ul>
+      <div class="modal-note">
+        <strong>Network Coverage (as of 1 Jan 2027):</strong> Includes all 149 operational MRT stations across NS, EW, NE, CC, DT, and TE lines — including Punggol Coast (NE18), Hume (DT4), Circle Line Stage 6 loop (Keppel, Cantonment, Prince Edward Road), TEL5 (Bedok South, Sungei Bedok), and DTL3e (Xilin, Sungei Bedok).
+      </div>
+    </div>
+  </div>
+
+  <script src="stations.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
